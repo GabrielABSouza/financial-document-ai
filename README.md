@@ -1,35 +1,45 @@
 # Financial Document AI — Engineering Case Study
 
-> An intelligent document processing pipeline that reads, reconciles, and classifies a company's financial documents (bank statements, invoices, card bills, tax receipts) and routes them for accounting — with a human reviewing only the uncertain cases. Built as a consulting engagement for a fintech client.
->
-> Write-up of the architecture and results. The production code is private.
+An end-to-end financial-document platform built for an expense-management product. It brings document ingestion, structured extraction, payment reconciliation, accounting classification, supplier contracts and human review into one application.
+
+This is an anonymized engineering write-up. The application code and client data are private.
 
 ## The problem
 
-Finance teams burn hours manually reading documents, matching payments against invoices and contracts, and classifying everything into accounting categories. The goal: automate the bulk of it at high precision, with full auditability, and a human reviewing only what the system is unsure about.
+Financial records arrive in different formats and carry different kinds of evidence. A bank transaction, invoice, card bill, tax receipt and supplier contract cannot be handled as interchangeable text. The application needs to connect their extracted fields to payment records, explain suggested associations and let a reviewer correct the result.
 
-## The pipeline (three engines)
+## What I built
 
-**1. Extraction (OCR).** Azure Document Intelligence reads heterogeneous Brazilian financial documents — bank statements (XLSX/PDF), NF-e/NFS-e invoices, card bills, and DARF/GPS tax receipts — extracting structured fields (date, amount, supplier CNPJ, invoice number). ~95% field confidence, 100% field coverage on tax invoices.
+I built the Python/FastAPI backend, PostgreSQL-backed workflows and Next.js review interface, including document uploads, payment records, supplier and contract management, reconciliation and accounting classification.
 
-**2. Reconciliation (matching).** A cascading matcher (exact CNPJ → fuzzy supplier → contract → invoice) with LLM re-ranking on ambiguous candidates. **F1 0.936** (96.1% precision, 91.2% recall), **zero false positives** on auto-matched payments, plus duplicate detection. Confidence gates: auto-match at ≥0.85, human review in between, no-match below.
+**Document extraction.** Azure Document Intelligence reads text and table structure from PDFs. Format-specific parsers handle financial documents, and Gemini extracts structured fields from OCR text. The workflow processes bank statements, invoices, card bills, tax receipts and supplier contracts. Contract upload exposes extracted fields for review before the user confirms the supplier and contract records.
 
-**3. Classification.** A rule-plus-LLM classifier across 11 accounting categories, deriving cost center and ledger account. 100% accuracy on matched suppliers; ~49% of payments auto-approved at high confidence, the rest flagged for review.
+**Payment reconciliation.** Supplier identity, amount, date and document references narrow and rank candidate payments. Deterministic checks handle duplicates and straightforward associations; LLM-assisted ranking handles ambiguous candidates. The interface presents extracted evidence and suggested matches so a person can confirm, choose another candidate or skip the association.
 
-## Design decisions
+**Accounting classification and review.** Supplier defaults and business rules assign categories, cost centers and ledger accounts. Reviewers can inspect and correct suggested classifications in the dashboard. The application stores the financial records and review state in PostgreSQL.
 
-- **Determinism first, LLM second.** Rules handle the bulk; the LLM only re-ranks ambiguous candidates. Cheaper, auditable, and the model fires for ~half the volume — operational payments are processed locally at zero LLM cost.
-- **Human-in-the-loop by confidence.** Every output carries a confidence score; only uncertain cases reach a person. Full audit trail in Postgres.
-- **Cost-modeled for scale.** ~R$0.01 per document, designed to scale to 150k documents/month.
+**A separate policy-audit module.** I also built an audit API for classified transactions. It combines deterministic flags, retrieval from versioned policies through pgvector, structured LLM assessments with policy citations, and routing to approval, review or rejection. Critical flags override model approval. Reviewer corrections and their reasons are stored and retrieved as relevant examples for later assessments.
+
+The audit module has its own entry point. It is not automatically invoked by every document upload.
+
+## Engineering decisions
+
+- **Keep financial checks in code.** Supplier, amount, date and duplicate checks remain explicit. The model helps interpret documents and assess ambiguous evidence.
+- **Separate evidence from decisions.** Extracted fields, candidate matches, policy clauses and reviewer decisions serve different purposes and remain inspectable.
+- **Make review part of the product.** Document fields and proposed matches can be corrected before confirmation; policy assessments carry their supporting citations.
+- **Preserve policy authority.** Retrieval is scoped to the tenant and policy version. General rules remain in context, and critical deterministic flags can block an approval suggested by the model.
+- **Reuse explicit reviewer feedback.** Corrections are stored with their reasons and retrieved by relevant supplier/category context.
 
 ## Stack
 
-Python 3.12 · FastAPI · PostgreSQL · Azure Document Intelligence · Google Gemini · rapidfuzz · Next.js (review UI) · Docker.
+Python · FastAPI · PostgreSQL · pgvector · Azure Document Intelligence · Gemini · Next.js · TypeScript · Docker.
 
-## Outcome
+## Delivery and evidence
 
-Validated on real client data: F1 0.936 on reconciliation, zero false positives on auto-matches, and 11-category classification with a full audit trail — at a per-document cost modeled for enterprise scale.
+The deliverable is an integrated application and a separate policy-audit module, with implementation evidence across the API, database workflows and review interface. It demonstrates ownership of the full document-to-decision workflow, including the controls needed when financial data reaches an LLM.
+
+The available deployment is an internal demo. This write-up makes no claim about client adoption, measured operational savings or production throughput.
 
 ---
 
-*Written up by [Gabriel Bastos](https://www.linkedin.com/in/gabrielbastosdesouza). Client details anonymized.*
+Written by [Gabriel Bastos](https://www.linkedin.com/in/gabrielbastosdesouza). Client identity and data are withheld.
