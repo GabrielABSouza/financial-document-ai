@@ -1,6 +1,8 @@
 # Financial Document AI — Engineering Case Study
 
-An end-to-end financial-document platform built for an expense-management product. It brings document ingestion, structured extraction, payment reconciliation, accounting classification, supplier contracts and human review into one application.
+I developed an OCR and receipt-to-transaction matching solution used in an expense-management fintech's customer-facing product to process **more than 200,000 documents per month at low processing cost**.
+
+I also built a financial-document platform that brings document ingestion, structured extraction, payment reconciliation, accounting classification, supplier contracts and human review into one application, plus a separate policy-audit module.
 
 This is an anonymized engineering write-up. The application code and client data are private.
 
@@ -38,7 +40,9 @@ Python · FastAPI · PostgreSQL · pgvector · Azure Document Intelligence · Ge
 
 The deliverable is an integrated application and a separate policy-audit module, with implementation evidence across the API, database workflows and review interface. It demonstrates ownership of the full document-to-decision workflow, including the controls needed when financial data reaches an LLM.
 
-The available deployment is an internal demo. This write-up makes no claim about client adoption, measured operational savings or production throughput.
+The monthly volume and low processing cost refer to the OCR and receipt-matching solution used in the client's product, confirmed by the project lead in October 2026. The client integrated the delivered solution into its own production implementation.
+
+The broader financial-document platform and separate policy-audit module are available as an internal demo. The production volume above does not establish adoption of those components. This write-up makes no claim about measured staff-time savings, exact production processing costs or benchmark accuracy.
 
 ---
 
